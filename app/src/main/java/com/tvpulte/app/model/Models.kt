@@ -66,6 +66,12 @@ enum class Brand(
         defaultPort = 5555,
         tvSetupHint = "На ТВ включите отладку по сети: Настройки → Система (или О устройстве) → Для разработчиков → «Отладка по сети / ADB over network» (на Fire TV — «ADB отладка» и «Приложения из неизвестных источников»). При первом подключении на экране ТВ появится запрос на отладку с этого телефона — разрешите. На Google TV с «Беспроводной отладкой» Android 12+ порт каждый раз новый — приложение работает с классическим портом 5555."
     ),
+    ANDROID_TV2(
+        displayName = "Android TV Remote (DEXP и др.)",
+        hint = "Нативный протокол Android TV Remote v2, порт 6466 (DEXP, Android TV / Google TV)",
+        defaultPort = 6466,
+        tvSetupHint = "На ТВ: Настройки → Сеть и интернет → «Android TV Remote» или Пульт — включите дистанционное управление (на DEXP обычно уже включено). При первом подключении ТВ покажет код сопряжения из 6 символов, например A3F9C2, — введите его в приложении. Телефон и ТВ должны быть в одной сети Wi-Fi. После сопряжения код больше не понадобится."
+    ),
     IR_UNIVERSAL(
         displayName = "Любой ТВ по ИК-порту телефона",
         hint = "ИК-излучатель телефона, без сети",
@@ -101,6 +107,22 @@ enum class RemoteKey {
     SLEEP,
     SUBTITLE,
     TEXT,
+    /** Аудиодорожка (кнопка AUDIO на штатном пульте DEXP/Rubin). */
+    AUDIO_TRACK,
+    /** Размер картинки / зум (кнопка P.SIZE). */
+    P_SIZE,
+    /** Избранное (кнопка FAV). */
+    FAVORITE,
+    /** Листание избранного вверх (FAV+). */
+    FAV_UP,
+    /** Листание избранного вниз (FAV-). */
+    FAV_DOWN,
+    /** Предыдущий канал / повтор (кнопка REPEAT на цифровом блоке). */
+    LAST_CHANNEL,
+    /** Повтор фрагмента A-B (медиа-блок штатного пульта). */
+    A_B,
+    /** Переход GOTO (медиа-блок штатного пульта). */
+    GOTO,
 }
 
 /** Состояние соединения с выбранным ТВ — для статуса в интерфейсе. */
@@ -120,10 +142,13 @@ class NeedPinException(message: String) : Exception(message)
  * Один сохранённый телевизор (профиль подключения).
  *
  * Поля секретов разложены по протоколам, чтобы не тащить «мешок» под все случаи:
- * - [token]        — Samsung token / Sony cookie сессии / Philips auth key / Hisense token
+ * - [token]        — Samsung token / Sony cookie сессии / Philips auth key / Hisense token /
+ *                    Android TV Remote v2: запиненный DER-сертификат ТВ (Base64)
  * - [clientKey]    — LG client-key / Philips device id / Hisense client id
  * - [psk]          — Sony Pre-Shared Key
  * - [adbPrivateKey] — закрытый RSA-ключ для ADB (только Android TV), Base64 PKCS#8
+ * - [atvPrivateKey] — закрытый RSA-ключ клиентского сертификата Android TV Remote v2, Base64 PKCS#8
+ * - [atvCert]       — клиентский самоподписанный сертификат Android TV Remote v2, Base64 DER
  */
 data class TvProfile(
     val id: String = UUID.randomUUID().toString(),
@@ -137,6 +162,10 @@ data class TvProfile(
     var clientKey: String = "",
     var psk: String = "",
     var adbPrivateKey: String = "",
+    /** Закрытый RSA-ключ клиентского сертификата Android TV Remote v2 (Base64 PKCS#8). */
+    var atvPrivateKey: String = "",
+    /** Клиентский самоподписанный сертификат Android TV Remote v2 (Base64 DER). */
+    var atvCert: String = "",
     /** Для ИК-режима: samsung / lg / sony / tcl */
     var irCodeSet: String = "samsung",
     var createdAt: Long = System.currentTimeMillis(),
@@ -150,6 +179,7 @@ data class TvProfile(
         Brand.PHILIPS -> clientKey.isNotBlank() && token.isNotBlank()
         Brand.HISENSE -> token.isNotBlank()
         Brand.ANDROID_TV -> adbPrivateKey.isNotBlank()
+        Brand.ANDROID_TV2 -> token.isNotBlank() && atvCert.isNotBlank() && atvPrivateKey.isNotBlank()
         else -> true // Roku, Panasonic и ИК-режим сопряжения не требуют
     }
 
@@ -165,6 +195,8 @@ data class TvProfile(
         .put("clientKey", clientKey)
         .put("psk", psk)
         .put("adbPrivateKey", adbPrivateKey)
+        .put("atvPrivateKey", atvPrivateKey)
+        .put("atvCert", atvCert)
         .put("irCodeSet", irCodeSet)
         .put("createdAt", createdAt)
 
@@ -181,6 +213,8 @@ data class TvProfile(
             clientKey = obj.optString("clientKey"),
             psk = obj.optString("psk"),
             adbPrivateKey = obj.optString("adbPrivateKey"),
+            atvPrivateKey = obj.optString("atvPrivateKey"),
+            atvCert = obj.optString("atvCert"),
             irCodeSet = obj.optString("irCodeSet", "samsung"),
             createdAt = obj.optLong("createdAt", System.currentTimeMillis()),
         )

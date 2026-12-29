@@ -492,6 +492,15 @@ fun AddTvScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+                        Brand.ANDROID_TV2 -> {
+                            Text(
+                                "Это родной протокол Android TV Remote: при первом подключении ТВ покажет код " +
+                                    "сопряжения из 6 символов — его нужно ввести в приложении. Ключ и сертификат " +
+                                    "создадутся и сохранятся автоматически. Отладка ADB не нужна.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         else -> Unit
                     }
                 }

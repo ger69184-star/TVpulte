@@ -1,6 +1,5 @@
 package com.tvpulte.app.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -116,19 +115,21 @@ private fun PressableBox(
     }
 }
 
+/** Плоская кнопка с текстовой подписью — как подписи на плитках штатного пульта. */
 @Composable
-private fun SmallLabelButton(
+private fun LabelButton(
     modifier: Modifier = Modifier,
     label: String,
+    fontSize: Int = 13,
     onClick: () -> Unit,
 ) {
     PressableBox(
-        modifier = modifier.height(44.dp),
+        modifier = modifier.height(46.dp),
         shape = RoundedCornerShape(14.dp),
         bg = Color(0xFF232B3D),
         onClick = onClick,
     ) {
-        Text(label, fontSize = 13.sp, color = Color(0xFFE8ECF5))
+        Text(label, fontSize = fontSize.sp, color = Color(0xFFE8ECF5), fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -152,6 +153,15 @@ private fun IconPill(
     }
 }
 
+/**
+ * Пульт в раскладке штатного Rubin RB-19SL2U (тот же порядок зон):
+ * питание/вход/звук, цифровой блок, P.MODE/S.MODE, меню/выход,
+ * D-pad с рокерами громкости и каналов по бокам, FAV/INFO,
+ * AUDIO/SUBTITLE/P.SIZE/SLEEP, медиаблок с A-B и GOTO, цветные клавиши.
+ *
+ * Каждая кнопка ведёт в общий [RemoteKey], а протокол сам решает, есть ли
+ * у неё аналог (у Android TV Remote v2 аналоги есть почти у всех).
+ */
 @Composable
 fun RemoteScreen(
     state: AppUiState,
@@ -208,12 +218,11 @@ fun RemoteScreen(
         }
     }
 
-    var showNumbers by remember(profile.id) { mutableStateOf(false) }
     var textInput by remember(profile.id) { mutableStateOf("") }
 
     val supportsApps = profile.brand != Brand.IR_UNIVERSAL && profile.brand != Brand.PANASONIC
     val supportsText = profile.brand == Brand.SAMSUNG || profile.brand == Brand.LG ||
-        profile.brand == Brand.ROKU || profile.brand == Brand.ANDROID_TV
+        profile.brand == Brand.ROKU || profile.brand == Brand.ANDROID_TV || profile.brand == Brand.ANDROID_TV2
 
     Column(
         Modifier
@@ -300,7 +309,7 @@ fun RemoteScreen(
 
         Spacer(Modifier.height(16.dp))
 
-        // Корпус пульта
+        // Корпус пульта (раскладка Rubin RB-19SL2U)
         Box(
             Modifier
                 .widthIn(max = 420.dp)
@@ -316,15 +325,15 @@ fun RemoteScreen(
         ) {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // Верхняя строка: питание / вход / меню
+                // 1) POWER | SOURCE | MUTE
                 Row(
                     Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     PressableBox(
-                        modifier = Modifier.size(62.dp),
+                        modifier = Modifier.size(58.dp),
                         shape = CircleShape,
                         bg = Color(0xFFE53935),
                         onClick = { send(RemoteKey.POWER) },
@@ -333,15 +342,15 @@ fun RemoteScreen(
                             Icons.Filled.PowerSettingsNew,
                             contentDescription = "Питание",
                             tint = Color.White,
-                            modifier = Modifier.size(30.dp),
+                            modifier = Modifier.size(28.dp),
                         )
                     }
-                    Spacer(Modifier.weight(1f))
+                    Spacer(Modifier.width(10.dp))
                     PressableBox(
                         modifier = Modifier
-                            .width(92.dp)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(23.dp),
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(24.dp),
                         bg = Color(0xFF232B3D),
                         onClick = { send(RemoteKey.SOURCE) },
                     ) {
@@ -353,157 +362,220 @@ fun RemoteScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(6.dp))
-                            Text("Вход", fontSize = 13.sp, color = Color(0xFFE8ECF5))
+                            Text("SOURCE", fontSize = 13.sp, color = Color(0xFFE8ECF5), fontWeight = FontWeight.SemiBold)
                         }
                     }
                     Spacer(Modifier.width(10.dp))
                     PressableBox(
-                        modifier = Modifier
-                            .width(92.dp)
-                            .height(46.dp),
-                        shape = RoundedCornerShape(23.dp),
-                        bg = Color(0xFF232B3D),
-                        onClick = { send(RemoteKey.MENU) },
+                        modifier = Modifier.size(58.dp),
+                        shape = CircleShape,
+                        bg = Color(0xFF2E7D32),
+                        onClick = { send(RemoteKey.MUTE) },
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.Menu,
-                                contentDescription = "Меню",
-                                tint = Color(0xFFE8ECF5),
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Меню", fontSize = 13.sp, color = Color(0xFFE8ECF5))
+                        Icon(
+                            Icons.Filled.VolumeOff,
+                            contentDescription = "Без звука",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("POWER", fontSize = 9.sp, color = Color(0xFFA7B0C4), modifier = Modifier.padding(start = 14.dp))
+                    Text("MUTE", fontSize = 9.sp, color = Color(0xFFA7B0C4), modifier = Modifier.padding(end = 16.dp))
+                }
+
+                // 2) Цифровой блок: 1–9, – 0 REPEAT
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val digitRows = listOf(
+                        listOf("1", "2", "3"),
+                        listOf("4", "5", "6"),
+                        listOf("7", "8", "9"),
+                    )
+                    digitRows.forEach { row ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            row.forEach { digit ->
+                                PressableBox(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp),
+                                    shape = RoundedCornerShape(24.dp),
+                                    bg = Color(0xFF232B3D),
+                                    onClick = { send(digitKey(digit)) },
+                                ) {
+                                    Text(digit, fontSize = 18.sp, color = Color(0xFFE8ECF5))
+                                }
+                            }
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        PressableBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            bg = Color(0xFF232B3D),
+                            onClick = { send(RemoteKey.DASH) },
+                        ) {
+                            Text("–", fontSize = 18.sp, color = Color(0xFFE8ECF5))
+                        }
+                        PressableBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            bg = Color(0xFF232B3D),
+                            onClick = { send(RemoteKey.DIGIT_0) },
+                        ) {
+                            Text("0", fontSize = 18.sp, color = Color(0xFFE8ECF5))
+                        }
+                        PressableBox(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(48.dp),
+                            shape = RoundedCornerShape(24.dp),
+                            bg = Color(0xFF232B3D),
+                            onClick = { send(RemoteKey.LAST_CHANNEL) },
+                        ) {
+                            Text("REPEAT", fontSize = 11.sp, color = Color(0xFFE8ECF5), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
 
-                // Громкость / mute / каналы
+                // 3) P.MODE | S.MODE
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LabelButton(Modifier.weight(1f), "P.MODE") { send(RemoteKey.SETTINGS) }
+                    LabelButton(Modifier.weight(1f), "S.MODE") { send(RemoteKey.AUDIO_TRACK) }
+                }
+
+                // 4) MENU | EXIT
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LabelButton(Modifier.weight(1f), "MENU") { send(RemoteKey.MENU) }
+                    LabelButton(Modifier.weight(1f), "EXIT") { send(RemoteKey.EXIT) }
+                }
+
+                // 5) VOL-рокер | D-pad | CH-рокер
+                Row(
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Rocker(
-                        label = "ГРОМКОСТЬ",
+                        label = "VOL",
                         onPlus = { send(RemoteKey.VOL_UP) },
                         onMinus = { send(RemoteKey.VOL_DOWN) },
                     )
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Box(
+                        Modifier.size(216.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .background(Color(0xFF202839))
+                                .border(1.dp, Color(0xFF39445E), CircleShape)
+                        )
                         PressableBox(
-                            modifier = Modifier.size(62.dp),
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .padding(top = 8.dp)
+                                .size(52.dp),
                             shape = CircleShape,
-                            bg = Color(0xFF232B3D),
-                            onClick = { send(RemoteKey.MUTE) },
+                            bg = Color.Transparent,
+                            onClick = { send(RemoteKey.UP) },
+                            repeat = true,
                         ) {
                             Icon(
-                                Icons.Filled.VolumeOff,
-                                contentDescription = "Без звука",
-                                tint = Color(0xFFE8ECF5),
-                                modifier = Modifier.size(26.dp),
+                                Icons.Filled.KeyboardArrowUp,
+                                contentDescription = "Вверх",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp),
                             )
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text("Mute", fontSize = 10.sp, color = Color(0xFFA7B0C4))
+                        PressableBox(
+                            modifier = Modifier
+                                .align(Alignment.BottomCenter)
+                                .padding(bottom = 8.dp)
+                                .size(52.dp),
+                            shape = CircleShape,
+                            bg = Color.Transparent,
+                            onClick = { send(RemoteKey.DOWN) },
+                            repeat = true,
+                        ) {
+                            Icon(
+                                Icons.Filled.KeyboardArrowDown,
+                                contentDescription = "Вниз",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                        PressableBox(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 8.dp)
+                                .size(52.dp),
+                            shape = CircleShape,
+                            bg = Color.Transparent,
+                            onClick = { send(RemoteKey.LEFT) },
+                            repeat = true,
+                        ) {
+                            Icon(
+                                Icons.Filled.KeyboardArrowLeft,
+                                contentDescription = "Влево",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                        PressableBox(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .padding(end = 8.dp)
+                                .size(52.dp),
+                            shape = CircleShape,
+                            bg = Color.Transparent,
+                            onClick = { send(RemoteKey.RIGHT) },
+                            repeat = true,
+                        ) {
+                            Icon(
+                                Icons.Filled.KeyboardArrowRight,
+                                contentDescription = "Вправо",
+                                tint = Color.White,
+                                modifier = Modifier.size(36.dp),
+                            )
+                        }
+                        PressableBox(
+                            modifier = Modifier.size(84.dp),
+                            shape = CircleShape,
+                            bg = MaterialTheme.colorScheme.primary,
+                            onClick = { send(RemoteKey.ENTER) },
+                        ) {
+                            Text("OK", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
                     }
                     Rocker(
-                        label = "КАНАЛ",
+                        label = "CH",
                         onPlus = { send(RemoteKey.CH_UP) },
                         onMinus = { send(RemoteKey.CH_DOWN) },
                     )
                 }
 
-                // D-pad
-                Box(
-                    Modifier.size(238.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Box(
-                        Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape)
-                            .background(Color(0xFF202839))
-                            .border(1.dp, Color(0xFF39445E), CircleShape)
-                    )
-                    PressableBox(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .padding(top = 10.dp)
-                            .size(54.dp),
-                        shape = CircleShape,
-                        bg = Color.Transparent,
-                        onClick = { send(RemoteKey.UP) },
-                        repeat = true,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowUp,
-                            contentDescription = "Вверх",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                    PressableBox(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .padding(bottom = 10.dp)
-                            .size(54.dp),
-                        shape = CircleShape,
-                        bg = Color.Transparent,
-                        onClick = { send(RemoteKey.DOWN) },
-                        repeat = true,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowDown,
-                            contentDescription = "Вниз",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                    PressableBox(
-                        modifier = Modifier
-                            .align(Alignment.CenterStart)
-                            .padding(start = 10.dp)
-                            .size(54.dp),
-                        shape = CircleShape,
-                        bg = Color.Transparent,
-                        onClick = { send(RemoteKey.LEFT) },
-                        repeat = true,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowLeft,
-                            contentDescription = "Влево",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                    PressableBox(
-                        modifier = Modifier
-                            .align(Alignment.CenterEnd)
-                            .padding(end = 10.dp)
-                            .size(54.dp),
-                        shape = CircleShape,
-                        bg = Color.Transparent,
-                        onClick = { send(RemoteKey.RIGHT) },
-                        repeat = true,
-                    ) {
-                        Icon(
-                            Icons.Filled.KeyboardArrowRight,
-                            contentDescription = "Вправо",
-                            tint = Color.White,
-                            modifier = Modifier.size(36.dp),
-                        )
-                    }
-                    PressableBox(
-                        modifier = Modifier.size(88.dp),
-                        shape = CircleShape,
-                        bg = MaterialTheme.colorScheme.primary,
-                        onClick = { send(RemoteKey.ENTER) },
-                    ) {
-                        Text("OK", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Color.White)
-                    }
-                }
-
-                // Назад / Домой / Меню
+                // 6) Назад / Домой / Гид / Поиск
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -518,92 +590,60 @@ fun RemoteScreen(
                         Icons.Filled.Home,
                         "Домой",
                     ) { send(RemoteKey.HOME) }
-                    IconPill(
-                        Modifier.weight(1f),
-                        Icons.Filled.Menu,
-                        "Меню",
-                    ) { send(RemoteKey.MENU) }
+                    PressableBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        bg = Color(0xFF232B3D),
+                        onClick = { send(RemoteKey.GUIDE) },
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(Icons.Filled.Menu, "Гид программ", tint = Color(0xFFE8ECF5), modifier = Modifier.size(20.dp))
+                            Text("Гид", fontSize = 10.sp, color = Color(0xFFA7B0C4))
+                        }
+                    }
+                    PressableBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(52.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        bg = Color(0xFF232B3D),
+                        onClick = { send(RemoteKey.SEARCH) },
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Filled.Cast, "Поиск",
+                                tint = Color(0xFFE8ECF5), modifier = Modifier.size(20.dp),
+                            )
+                            Text("Поиск", fontSize = 10.sp, color = Color(0xFFA7B0C4))
+                        }
+                    }
                 }
 
-                // Гид / Инфо / Выход / Опции
+                // 7) FAV- | FAV | FAV+ | INFO
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    SmallLabelButton(Modifier.weight(1f), "Гид") { send(RemoteKey.GUIDE) }
-                    SmallLabelButton(Modifier.weight(1f), "Инфо") { send(RemoteKey.INFO) }
-                    SmallLabelButton(Modifier.weight(1f), "Выход") { send(RemoteKey.EXIT) }
-                    SmallLabelButton(Modifier.weight(1f), "Опции") { send(RemoteKey.SETTINGS) }
+                    LabelButton(Modifier.weight(1f), "FAV-", fontSize = 12) { send(RemoteKey.FAV_DOWN) }
+                    LabelButton(Modifier.weight(1f), "FAV", fontSize = 12) { send(RemoteKey.FAVORITE) }
+                    LabelButton(Modifier.weight(1f), "FAV+", fontSize = 12) { send(RemoteKey.FAV_UP) }
+                    LabelButton(Modifier.weight(1f), "INFO", fontSize = 12) { send(RemoteKey.INFO) }
                 }
 
-                // Цифровая клавиатура (раскрывающаяся)
+                // 8) AUDIO | SUBTITLE | P.SIZE | SLEEP
                 Row(
                     Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    TextButton(onClick = { showNumbers = !showNumbers }) {
-                        Text(if (showNumbers) "Скрыть цифры ↑" else "Цифры ↓")
-                    }
-                    TextButton(onClick = { send(RemoteKey.SEARCH) }) { Text("Поиск") }
-                    TextButton(onClick = { send(RemoteKey.STOP) }) { Text("Стоп") }
-                }
-                AnimatedVisibility(showNumbers) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        val digitRows = listOf(
-                            listOf("1", "2", "3"),
-                            listOf("4", "5", "6"),
-                            listOf("7", "8", "9"),
-                        )
-                        digitRows.forEach { row ->
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                row.forEach { digit ->
-                                    PressableBox(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(48.dp),
-                                        shape = RoundedCornerShape(16.dp),
-                                        bg = Color(0xFF232B3D),
-                                        onClick = { send(digitKey(digit)) },
-                                    ) {
-                                        Text(digit, fontSize = 18.sp, color = Color(0xFFE8ECF5))
-                                    }
-                                }
-                            }
-                        }
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Spacer(Modifier.weight(1f))
-                            PressableBox(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                bg = Color(0xFF232B3D),
-                                onClick = { send(RemoteKey.DIGIT_0) },
-                            ) {
-                                Text("0", fontSize = 18.sp, color = Color(0xFFE8ECF5))
-                            }
-                            PressableBox(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(48.dp),
-                                shape = RoundedCornerShape(16.dp),
-                                bg = Color(0xFF232B3D),
-                                onClick = { send(RemoteKey.DASH) },
-                            ) {
-                                Text("–", fontSize = 18.sp, color = Color(0xFFE8ECF5))
-                            }
-                        }
-                    }
+                    LabelButton(Modifier.weight(1f), "AUDIO", fontSize = 11) { send(RemoteKey.AUDIO_TRACK) }
+                    LabelButton(Modifier.weight(1f), "SUBTITLE", fontSize = 10) { send(RemoteKey.SUBTITLE) }
+                    LabelButton(Modifier.weight(1f), "P.SIZE", fontSize = 11) { send(RemoteKey.P_SIZE) }
+                    LabelButton(Modifier.weight(1f), "SLEEP", fontSize = 11) { send(RemoteKey.SLEEP) }
                 }
 
-                // Медиа-транспорт
+                // 9) Медиа: перемотка, play/pause, стоп, треки, A-B, GOTO
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
@@ -611,30 +651,18 @@ fun RemoteScreen(
                 ) {
                     PressableBox(
                         Modifier.size(52.dp), CircleShape, Color(0xFF232B3D),
-                        onClick = { send(RemoteKey.PREV) },
-                    ) {
-                        Icon(Icons.Filled.SkipPrevious, "Назад трек", tint = Color(0xFFE8ECF5))
-                    }
-                    PressableBox(
-                        Modifier.size(52.dp), CircleShape, Color(0xFF232B3D),
                         onClick = { send(RemoteKey.REW) },
                     ) {
                         Icon(Icons.Filled.FastRewind, "Перемотка назад", tint = Color(0xFFE8ECF5))
                     }
                     PressableBox(
-                        Modifier.size(66.dp), CircleShape, MaterialTheme.colorScheme.primary,
+                        Modifier.size(68.dp), CircleShape, MaterialTheme.colorScheme.primary,
                         onClick = { send(RemoteKey.PLAY_PAUSE) },
                     ) {
                         Icon(
                             Icons.Filled.PlayArrow, "Играть / пауза",
-                            tint = Color.White, modifier = Modifier.size(32.dp),
+                            tint = Color.White, modifier = Modifier.size(34.dp),
                         )
-                    }
-                    PressableBox(
-                        Modifier.size(52.dp), CircleShape, Color(0xFF232B3D),
-                        onClick = { send(RemoteKey.PAUSE) },
-                    ) {
-                        Icon(Icons.Filled.Pause, "Пауза", tint = Color(0xFFE8ECF5))
                     }
                     PressableBox(
                         Modifier.size(52.dp), CircleShape, Color(0xFF232B3D),
@@ -644,21 +672,56 @@ fun RemoteScreen(
                     }
                     PressableBox(
                         Modifier.size(52.dp), CircleShape, Color(0xFF232B3D),
+                        onClick = { send(RemoteKey.STOP) },
+                    ) {
+                        Icon(Icons.Filled.Stop, "Стоп", tint = Color(0xFFE8ECF5))
+                    }
+                }
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    PressableBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        bg = Color(0xFF232B3D),
+                        onClick = { send(RemoteKey.PREV) },
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.SkipPrevious, "Предыдущий", tint = Color(0xFFE8ECF5), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("PREV", fontSize = 11.sp, color = Color(0xFFE8ECF5), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    LabelButton(Modifier.weight(1f), "A-B") { send(RemoteKey.A_B) }
+                    LabelButton(Modifier.weight(1f), "GOTO") { send(RemoteKey.GOTO) }
+                    PressableBox(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(46.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        bg = Color(0xFF232B3D),
                         onClick = { send(RemoteKey.NEXT) },
                     ) {
-                        Icon(Icons.Filled.SkipNext, "Далее", tint = Color(0xFFE8ECF5))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Filled.SkipNext, "Следующий", tint = Color(0xFFE8ECF5), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(4.dp))
+                            Text("NEXT", fontSize = 11.sp, color = Color(0xFFE8ECF5), fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
 
-                // Цветные кнопки
+                // 10) Цветные клавиши
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
-                    ColorDot(Color(0xFFE53935)) { send(RemoteKey.RED) }
-                    ColorDot(Color(0xFF43A047)) { send(RemoteKey.GREEN) }
-                    ColorDot(Color(0xFFFDD835)) { send(RemoteKey.YELLOW) }
-                    ColorDot(Color(0xFF1E88E5)) { send(RemoteKey.BLUE) }
+                    ColorDot(Color(0xFFE53935), "R") { send(RemoteKey.RED) }
+                    ColorDot(Color(0xFF43A047), "G") { send(RemoteKey.GREEN) }
+                    ColorDot(Color(0xFFFDD835), "Y") { send(RemoteKey.YELLOW) }
+                    ColorDot(Color(0xFF1E88E5), "B") { send(RemoteKey.BLUE) }
                 }
 
                 // Фирменные команды
@@ -687,7 +750,7 @@ fun RemoteScreen(
                         }
                     }
                     Brand.SONY -> {
-                        SmallLabelButton(
+                        LabelButton(
                             Modifier.fillMaxWidth(),
                             "Выключить экран (Display)",
                         ) {
@@ -839,48 +902,51 @@ private fun Rocker(
 ) {
     Column(
         Modifier
-            .width(88.dp)
-            .clip(RoundedCornerShape(28.dp))
+            .width(62.dp)
+            .clip(RoundedCornerShape(24.dp))
             .background(Color(0xFF232B3D))
-            .border(1.dp, Color(0xFF39445E), RoundedCornerShape(28.dp)),
+            .border(1.dp, Color(0xFF39445E), RoundedCornerShape(24.dp)),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         PressableBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                .height(72.dp),
+            shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
             bg = Color.Transparent,
             onClick = onPlus,
             repeat = true,
         ) {
-            Icon(Icons.Filled.Add, contentDescription = "Больше", tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(Icons.Filled.Add, contentDescription = "Больше", tint = Color.White, modifier = Modifier.size(26.dp))
         }
         Text(label, fontSize = 9.sp, color = Color(0xFFA7B0C4), fontWeight = FontWeight.SemiBold)
         PressableBox(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(54.dp),
-            shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp),
+                .height(72.dp),
+            shape = RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp),
             bg = Color.Transparent,
             onClick = onMinus,
             repeat = true,
         ) {
-            Icon(Icons.Filled.Remove, contentDescription = "Меньше", tint = Color.White, modifier = Modifier.size(28.dp))
+            Icon(Icons.Filled.Remove, contentDescription = "Меньше", tint = Color.White, modifier = Modifier.size(26.dp))
         }
     }
 }
 
 @Composable
-private fun ColorDot(color: Color, onClick: () -> Unit) {
+private fun ColorDot(color: Color, letter: String, onClick: () -> Unit) {
     Box(
         Modifier
-            .size(44.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .background(color)
             .border(2.dp, Color.White.copy(alpha = 0.25f), CircleShape)
             .clickable { onClick() },
-    )
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(letter, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+    }
 }
 
 private fun digitKey(digit: String): RemoteKey = when (digit) {

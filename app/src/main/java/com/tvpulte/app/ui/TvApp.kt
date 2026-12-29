@@ -39,6 +39,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.tvpulte.app.data.TvRepository
+import com.tvpulte.app.model.Brand
 import com.tvpulte.app.model.ConnectionState
 import com.tvpulte.app.model.TvProfile
 import com.tvpulte.app.remote.RemoteSession
@@ -100,7 +101,10 @@ class AppUiState(context: Context) {
     }
 
     fun clearPairing(profile: TvProfile) {
-        val cleared = profile.copy(token = "", clientKey = "", psk = "")
+        val cleared = profile.copy(
+            token = "", clientKey = "", psk = "",
+            atvPrivateKey = "", atvCert = "",
+        )
         saveProfile(cleared)
     }
 }
@@ -202,6 +206,15 @@ private fun PinDialog(state: AppUiState, onDismiss: () -> Unit) {
     var pin by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val error by state.session.pinError.collectAsState()
+    val profileForDialog = state.selectedProfile
+    val isAtvRemote = profileForDialog?.brand == Brand.ANDROID_TV2
+    val pinValid = if (isAtvRemote) {
+        pin.trim().uppercase().let { code ->
+            code.length == 6 && code.all { it in '0'..'9' || it in 'A'..'F' }
+        }
+    } else {
+        pin.length >= 4
+    }
 
     AlertDialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -210,7 +223,9 @@ private fun PinDialog(state: AppUiState, onDismiss: () -> Unit) {
             Column {
                 val profile = state.selectedProfile
                 Text(
-                    if (profile != null) {
+                    if (isAtvRemote) {
+                        "Телевизор показывает код сопряжения из 6 символов (буквы и цифры, например A3F9C2). Введите его точно как на экране — после этого телефон и ТВ запомнят друг друга."
+                    } else if (profile != null) {
                         "Телевизор «${profile.name}» показывает PIN-код на экране. Введите его здесь — приложение сохранит ключ сопряжения и больше не будет спрашивать."
                     } else {
                         "Телевизор показывает PIN-код на экране. Введите его здесь."
@@ -220,12 +235,19 @@ private fun PinDialog(state: AppUiState, onDismiss: () -> Unit) {
                 OutlinedTextField(
                     value = pin,
                     onValueChange = { v ->
-                        pin = v.filter { it.isDigit() }.take(8)
+                        pin = if (isAtvRemote) {
+                            v.filter { it.isLetterOrDigit() }.uppercase().take(6)
+                        } else {
+                            v.filter { it.isDigit() }.take(8)
+                        }
                     },
-                    label = { Text("PIN-код") },
+                    label = { Text(if (isAtvRemote) "Код сопряжения (6 символов)" else "PIN-код") },
+                    placeholder = { Text(if (isAtvRemote) "Например, A3F9C2" else "") },
                     singleLine = true,
                     visualTransformation = PasswordVisualTransformation(),
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (isAtvRemote) KeyboardType.Ascii else KeyboardType.NumberPassword
+                    ),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (!error.isNullOrBlank()) {
@@ -243,7 +265,7 @@ private fun PinDialog(state: AppUiState, onDismiss: () -> Unit) {
         },
         confirmButton = {
             TextButton(
-                enabled = pin.length >= 4 && !busy,
+                enabled = pinValid && !busy,
                 onClick = {
                     busy = true
                     scope.launch {

@@ -58,12 +58,14 @@ fun brandColor(brand: Brand): Color = when (brand) {
     Brand.HISENSE -> Color(0xFF6DBE45)
     Brand.ROKU -> Color(0xFF6C3CE9)
     Brand.ANDROID_TV -> Color(0xFF2FA866)
+    Brand.ANDROID_TV2 -> Color(0xFF1DB954)
     Brand.IR_UNIVERSAL -> Color(0xFFE07B00)
 }
 
 fun brandShort(brand: Brand): String = when (brand) {
     Brand.LG -> "LG"
     Brand.ANDROID_TV -> "TV"
+    Brand.ANDROID_TV2 -> "ATV"
     Brand.IR_UNIVERSAL -> "IR"
     Brand.SONY -> "S"
     else -> brand.displayName.firstOrNull()?.toString() ?: "TV"

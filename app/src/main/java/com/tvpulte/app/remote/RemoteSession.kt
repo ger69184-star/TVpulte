@@ -26,6 +26,7 @@ object RemoteFactory {
         Brand.HISENSE -> HisenseRemote()
         Brand.ROKU -> RokuRemote()
         Brand.ANDROID_TV -> AdbRemote()
+        Brand.ANDROID_TV2 -> AndroidTvRemote()
         Brand.IR_UNIVERSAL -> IrRemote(context)
     }
 
@@ -37,7 +38,7 @@ object RemoteFactory {
 
     /** Бренды, которым для первого подключения нужен PIN с экрана ТВ. */
     fun needsPinPairing(brand: Brand): Boolean =
-        brand == Brand.LG || brand == Brand.PHILIPS || brand == Brand.SONY
+        brand == Brand.LG || brand == Brand.PHILIPS || brand == Brand.SONY || brand == Brand.ANDROID_TV2
 }
 
 /**

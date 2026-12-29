@@ -3,6 +3,8 @@ package com.tvpulte.app.remote
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import com.tvpulte.app.data.AppLog
 import com.tvpulte.app.model.Brand
@@ -52,7 +54,7 @@ data class DiscoveredTv(
  */
 object Discovery {
 
-    private val probePorts = listOf(8002, 8001, 3001, 3000, 1926, 1925, 8060, 5555, 55000, 36669, 80)
+    private val probePorts = listOf(8002, 8001, 3001, 3000, 1926, 1925, 8060, 5555, 55000, 36669, 6467, 6466, 80)
 
     fun localIpv4(context: Context): InetAddress? {
         // 1) ConnectivityManager — актуальный способ (WifiManager.getConnectionInfo устарел)
@@ -233,6 +235,15 @@ object Discovery {
             val mac = xmlTag(text, "MACAddress")
             return DiscoveredTv(host, Brand.PANASONIC, name, mac = mac, port = 55000, source = "scan")
         }
+        // Android TV Remote v2 (DEXP и все Android TV/Google TV): pairing-порт 6467 +
+        // control-порт 6466. Ставим проверку после фирменных HTTP-протоколов, чтобы,
+        // например, Philips Android TV с открытым JointSpace остался Philips.
+        if (6467 in openPorts || 6466 in openPorts) {
+            return DiscoveredTv(
+                host, Brand.ANDROID_TV2, "Android TV Remote",
+                port = 6466, source = "scan",
+            )
+        }
         if (5555 in openPorts && looksLikeAdb(host, 5555)) {
             return DiscoveredTv(host, Brand.ANDROID_TV, "Android TV", port = 5555, source = "scan")
         }
@@ -324,7 +335,73 @@ object Discovery {
     }
 
     /**
-     * Полное сканирование: SSDP + подсеть. [onProgress] получает (готовоХостов, всегоХостов).
+     * mDNS-поиск именно Android TV Remote v2: все Android TV / Google TV
+     * (включая DEXP) анонсируют себя в `_androidtvremote2._tcp`. Имя сервиса
+     * обычно равно модели или комнате ТВ, а порт управления — 6466.
+     */
+    @Suppress("DEPRECATION") // resolveService: старый API, работает на всех версиях minSdk; новый callback API требует проверки
+    private suspend fun mdnsScan(context: Context): List<DiscoveredTv> = withContext(Dispatchers.IO) {
+        val found = Collections.synchronizedList(mutableListOf<DiscoveredTv>())
+        val nsd = context.applicationContext.getSystemService(Context.NSD_SERVICE) as? NsdManager
+            ?: return@withContext emptyList()
+
+        val wm = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+        val lock = wm?.createMulticastLock("tvpulte-mdns")
+        lock?.setReferenceCounted(false)
+
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(serviceType: String) {}
+            override fun onDiscoveryStopped(serviceType: String) {}
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
+
+            override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                runCatching {
+                    nsd.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(info: NsdServiceInfo, errorCode: Int) {}
+                        override fun onServiceResolved(resolved: NsdServiceInfo) {
+                            val host = resolved.host?.hostAddress ?: return
+                            val rawName = resolved.serviceName ?: "Android TV Remote"
+                            val cleanName = rawName
+                                .removeSuffix("._androidtvremote2._tcp.local.")
+                                .removeSuffix("._androidtvremote2._tcp.")
+                                .trim()
+                                .ifBlank { "Android TV Remote" }
+                            found.add(
+                                DiscoveredTv(
+                                    host = host,
+                                    brand = Brand.ANDROID_TV2,
+                                    name = cleanName,
+                                    port = 6466,
+                                    source = "mdns",
+                                )
+                            )
+                        }
+                    })
+                }
+            }
+
+            override fun onServiceLost(serviceInfo: NsdServiceInfo) {}
+        }
+
+        try {
+            lock?.acquire()
+            nsd.discoverServices("_androidtvremote2._tcp", NsdManager.PROTOCOL_DNS_SD, listener)
+            // Даём сервисам время анонсироваться и разрешиться.
+            Thread.sleep(5_000)
+            runCatching { nsd.stopServiceDiscovery(listener) }
+            Thread.sleep(700)
+        } catch (e: Exception) {
+            AppLog.add("mDNS-скан Android TV Remote не удался: ${e.message}")
+        } finally {
+            runCatching { lock?.release() }
+        }
+        AppLog.add("mDNS Android TV Remote: найдено устройств — ${found.size}")
+        found.toList()
+    }
+
+    /**
+     * Полное сканирование: SSDP + mDNS + подсеть. [onProgress] получает (готовоХостов, всегоХостов).
      */
     suspend fun scan(context: Context, onProgress: (done: Int, total: Int) -> Unit): List<DiscoveredTv> =
         withContext(Dispatchers.IO) {
@@ -345,6 +422,13 @@ object Discovery {
                 }
             }
             AppLog.add("SSDP нашёл устройств: ${results.size}")
+
+            // mDNS именно под Android TV Remote v2 — самый быстрый путь к DEXP и прочим Android TV.
+            runCatching {
+                for (tv in mdnsScan(context)) {
+                    if (!results.containsKey(tv.host)) results[tv.host] = tv
+                }
+            }
 
             if (localIp == null) {
                 onProgress(0, 0)
