@@ -297,7 +297,7 @@ class AndroidTvRemote : RemoteProtocol {
             connected = true
 
             val input = socket.getInputStream()
-            readerThread = Thread({ readerLoop(input) }, "atv-remote-reader").apply {
+            readerThread = Thread({ readerLoop(input, socket) }, "atv-remote-reader").apply {
                 isDaemon = true
                 start()
             }
@@ -313,20 +313,26 @@ class AndroidTvRemote : RemoteProtocol {
         }
     }
 
-    private fun readerLoop(input: InputStream) {
+    private fun readerLoop(input: InputStream, ownSocket: SSLSocket) {
         try {
             while (true) {
                 val frame = Proto.readFrame(input) ?: break
                 handleRemoteMessage(frame)
             }
         } catch (e: Exception) {
-            if (connected) AppLog.add("Android TV Remote: канал управления закрыт: ${e.message}")
+            if (connected && controlSocket === ownSocket) {
+                AppLog.add("Android TV Remote: канал управления закрыт: ${e.message}")
+            }
         } finally {
-            connected = false
-            synchronized(writeLock) {
-                runCatching { controlSocket?.close() }
-                controlSocket = null
-                controlOut = null
+            // Чистим состояние только если этот поток читал текущий сокет:
+            // при переподключении старый reader не должен затереть новое соединение.
+            if (controlSocket === ownSocket) {
+                connected = false
+                synchronized(writeLock) {
+                    runCatching { controlSocket?.close() }
+                    controlSocket = null
+                    controlOut = null
+                }
             }
         }
     }

@@ -244,7 +244,12 @@ private fun PinDialog(state: AppUiState, onDismiss: () -> Unit) {
                     label = { Text(if (isAtvRemote) "Код сопряжения (6 символов)" else "PIN-код") },
                     placeholder = { Text(if (isAtvRemote) "Например, A3F9C2" else "") },
                     singleLine = true,
-                    visualTransformation = PasswordVisualTransformation(),
+                    // Код Android TV не прячем: его нужно сверять с экраном буква в букву.
+                    visualTransformation = if (isAtvRemote) {
+                        androidx.compose.ui.text.input.VisualTransformation.None
+                    } else {
+                        PasswordVisualTransformation()
+                    },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = if (isAtvRemote) KeyboardType.Ascii else KeyboardType.NumberPassword
                     ),
