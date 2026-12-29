@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Корпус пульта -->
+    <path
+        android:fillColor="#161B26"
+        android:pathData="M34,14 h40 a10,10 0 0 1 10,10 v60 a10,10 0 0 1 -10,10 h-40 a10,10 0 0 1 -10,-10 v-60 a10,10 0 0 1 10,-10 z" />
+    <!-- IR-окно -->
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M46,14 h16 v6 h-16 z" />
+    <!-- Кнопка питания -->
+    <path
+        android:fillColor="#FF5252"
+        android:pathData="M54,26 m-4,0 a4,4 0 1 1 8,0 a4,4 0 1 1 -8,0" />
+    <!-- D-pad -->
+    <path
+        android:fillColor="#2B3348"
+        android:pathData="M54,38 m-14,0 a14,14 0 1 1 28,0 a14,14 0 1 1 -28,0" />
+    <path
+        android:fillColor="#4F7CFF"
+        android:pathData="M54,46 m-6,0 a6,6 0 1 1 12,0 a6,6 0 1 1 -12,0" />
+    <!-- Громкость -->
+    <path
+        android:fillColor="#39445E"
+        android:pathData="M38,70 h10 v18 h-10 z" />
+    <path
+        android:fillColor="#39445E"
+        android:pathData="M60,70 h10 v18 h-10 z" />
+</vector>
