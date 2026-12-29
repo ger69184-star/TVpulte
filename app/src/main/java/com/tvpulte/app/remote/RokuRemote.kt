@@ -77,7 +77,7 @@ class RokuRemote : RemoteProtocol {
     private suspend fun postLocked(path: String): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val req = Request.Builder()
-                .url("$baseUrl$path")
+                .url("${baseUrl()}$path")
                 .post(ByteArray(0).toRequestBody(null))
                 .build()
             HttpClients.trustAll.newCall(req).execute().use { resp ->
@@ -92,7 +92,7 @@ class RokuRemote : RemoteProtocol {
         this.profile = profile
         val info = withContext(Dispatchers.IO) {
             runCatching {
-                val req = Request.Builder().url("$baseUrl/query/device-info").get().build()
+                val req = Request.Builder().url("${baseUrl()}/query/device-info").get().build()
                 HttpClients.trustAll.newCall(req).execute().use { resp ->
                     resp.code in 200..299
                 }

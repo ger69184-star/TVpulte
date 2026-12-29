@@ -24,7 +24,7 @@ import java.util.UUID
  * Sony Bravia (IP Control API).
  *
  * Два канала:
- *  - REST/JSON-RPC на /sony/* (system, appControl, accessControl) —
+ *  - REST/JSON-RPC на /sony/… (system, appControl, accessControl) —
  *    заголовок X-Auth-PSK с предустановленным ключом из настроек ТВ
  *    либо Basic-auth по PIN (режим Normal) с cookie-сессией.
  *  - SOAP IRCC на /sony/IRCC — «нажатия кнопок» вида AAAAAQAAAAE… .

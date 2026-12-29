@@ -70,7 +70,7 @@ object AtvCert {
             // subjectAltName: DNS:commonName
             sequenceOf(
                 oid(OID_SUBJECT_ALT_NAME),
-                octetString(sequenceOf(byteArrayOf(0x82) + length(commonName.length) + commonName.toByteArray(Charsets.US_ASCII)))
+                octetString(sequenceOf(byteArrayOf(0x82.toByte()) + length(commonName.length) + commonName.toByteArray(Charsets.US_ASCII)))
             )
         )
 
@@ -142,7 +142,7 @@ object AtvCert {
 
     /** SEQUENCE { BOOLEAN TRUE, INTEGER 0 } — содержимое basicConstraints. */
     private fun bitStringBooleanTrueAndInt0(): ByteArray =
-        sequenceOf(tlv(0x01, byteArrayOf(0xFF)), integer(BigInteger.ZERO))
+        sequenceOf(tlv(0x01, byteArrayOf(0xFF.toByte())), integer(BigInteger.ZERO))
 
     private fun utcTime(date: Date): ByteArray {
         val fmt = SimpleDateFormat("yyMMddHHmmss'Z'", Locale.US)

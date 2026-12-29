@@ -197,6 +197,7 @@ class RemoteSession(
             if (ok) {
                 _state.value = ConnectionState.CONNECTED
                 _status.value = "${p.name} включён"
+                true
             } else {
                 // Протокол мог всё же открыть канал — фиксируем как connected,
                 // если open() выше сработал.
