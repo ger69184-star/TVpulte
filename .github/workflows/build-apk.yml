@@ -35,15 +35,28 @@ jobs:
         run: |
           set -o pipefail
           ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
-          grep -E "^e: |error:" build.log | head -n 100 >> "$GITHUB_STEP_SUMMARY" || true
 
-      - name: Upload build log
+      # Вытаскиваем ошибки компиляции в annotations: их видно через API даже там,
+      # где логи шагов и артефакты недоступны.
+      - name: Publish compile errors
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: build.log
-          retention-days: 7
+        run: |
+          if [ ! -f build.log ]; then echo "::warning::build.log отсутствует"; exit 0; fi
+          esc() { printf '%s' "$1" | sed 's/%/%25/g'; }
+          count=0
+          while IFS= read -r line; do
+            [ "$count" -ge 80 ] && break
+            echo "::error::$(esc "$line")"
+            count=$((count + 1))
+          done <<EOF
+          $(grep -E "^e: |error: " build.log | head -n 80)
+          EOF
+          if [ "$count" -eq 0 ]; then
+            echo "::error::Ошибок Kotlin в логе нет — последние строки сборки:"
+            tail -n 80 build.log | while IFS= read -r line; do
+              echo "::error::$(esc "$line")"
+            done
+          fi
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
